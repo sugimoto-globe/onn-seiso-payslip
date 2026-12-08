@@ -309,7 +309,7 @@ function renderFoot() {
   const text = {
     on: 'LINE通知：オン（予約・キャンセルのたびに届きます）',
     'no-recipient': 'LINE通知：送り先が未登録です。LINEの公式アカウントに「登録」と送ってください。',
-    off: 'LINE通知：未設定です（設定手順は README を見てください）。',
+    off: '', // LINEを使わない場合は何も表示しない
   }[state.notify];
   foot.textContent = text ?? '';
   foot.classList.toggle('warn', state.notify !== 'on');
@@ -359,7 +359,7 @@ function notifyNote(result) {
       partial: '一部の相手にLINEを送れませんでした。',
       failed: 'LINE通知に失敗しました。直接伝えてください。',
       'no-recipient': 'LINEの送り先が未登録のため、通知は送っていません。',
-      off: 'LINE通知は未設定です。',
+      off: '', // LINEを使わない場合は何も表示しない
     }[result] ?? ''
   );
 }

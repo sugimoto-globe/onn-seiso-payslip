@@ -19,7 +19,7 @@
 //   LINE_TO                    通知先のIDをカンマ区切りで直接指定（任意）。「登録」の代わりに使える
 
 import { DurableObject } from 'cloudflare:workers';
-import { todayJst } from '../public/js/dates.js';
+import { addDays, groupRuns, todayJst } from '../public/js/dates.js';
 import { MEMBERS, buildMessage, normalizeDates, parseCommand, safeEqual, verifyLineSignature } from './lib.js';
 
 const LINE_API = 'https://api.line.me/v2/bot/message';
@@ -208,24 +208,65 @@ export class ParkingDO extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.sql = ctx.storage.sql;
+    // 1行 = 1泊。booking は「1件の予約」の番号（同じ人が続けて予約しても、別の予約なら別の番号）
     this.sql.exec(
-      'CREATE TABLE IF NOT EXISTS reservations (date TEXT PRIMARY KEY, member TEXT NOT NULL, created_at TEXT NOT NULL)',
+      'CREATE TABLE IF NOT EXISTS reservations (date TEXT PRIMARY KEY, member TEXT NOT NULL, created_at TEXT NOT NULL, booking TEXT)',
     );
     this.sql.exec('CREATE TABLE IF NOT EXISTS recipients (id TEXT PRIMARY KEY, added_at TEXT NOT NULL)');
+    this.migrateBookings();
+  }
+
+  /**
+   * booking 列がなかった頃に登録された予約へ、予約番号を付ける。
+   * 当時は、1回の「予約する」で入った日はすべて同じ created_at だった。
+   * そこで「同じ人・同じ created_at・日付が続いている」夜を1件の予約とみなす。
+   */
+  migrateBookings() {
+    try {
+      this.sql.exec('SELECT booking FROM reservations LIMIT 1').toArray();
+    } catch {
+      this.sql.exec('ALTER TABLE reservations ADD COLUMN booking TEXT');
+    }
+    const rows = this.sql
+      .exec('SELECT date, member, created_at AS createdAt FROM reservations WHERE booking IS NULL ORDER BY date')
+      .toArray();
+    let prev = null;
+    let booking = null;
+    for (const r of rows) {
+      const continues =
+        prev && prev.member === r.member && prev.createdAt === r.createdAt && addDays(prev.date, 1) === r.date;
+      if (!continues) booking = crypto.randomUUID();
+      this.sql.exec('UPDATE reservations SET booking = ? WHERE date = ?', booking, r.date);
+      prev = r;
+    }
   }
 
   list() {
-    return this.sql.exec('SELECT date, member, created_at AS createdAt FROM reservations ORDER BY date').toArray();
+    return this.sql
+      .exec('SELECT date, member, created_at AS createdAt, booking FROM reservations ORDER BY date')
+      .toArray();
   }
 
-  /** 全日が空いているときだけ、まとめて予約する（1日でも埋まっていたら何も変えない）。 */
+  /**
+   * 全日が空いているときだけ、まとめて予約する（1日でも埋まっていたら何も変えない）。
+   * 続いている夜は1件の予約（連泊）、離れている夜は別々の予約になる。
+   */
   reserve(member, dates, now) {
     return this.ctx.storage.transactionSync(() => {
       const marks = dates.map(() => '?').join(',');
       const taken = this.sql.exec(`SELECT date, member FROM reservations WHERE date IN (${marks})`, ...dates).toArray();
       if (taken.length) return { ok: false, conflicts: taken };
-      for (const date of dates) {
-        this.sql.exec('INSERT INTO reservations (date, member, created_at) VALUES (?, ?, ?)', date, member, now);
+      for (const [first, last] of groupRuns(dates)) {
+        const booking = crypto.randomUUID();
+        for (let date = first; date <= last; date = addDays(date, 1)) {
+          this.sql.exec(
+            'INSERT INTO reservations (date, member, created_at, booking) VALUES (?, ?, ?, ?)',
+            date,
+            member,
+            now,
+            booking,
+          );
+        }
       }
       return { ok: true };
     });

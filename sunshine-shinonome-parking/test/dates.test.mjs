@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addDays, daysBetween, describeStays, formatDate, formatDates, groupRuns, isValidDate, todayJst, weekdayIndex } from '../public/js/dates.js';
+import { addDays, buildStays, daysBetween, describeStays, formatDate, formatDates, groupRuns, isValidDate, todayJst, weekdayIndex } from '../public/js/dates.js';
 
 test('isValidDate: 実在する日付だけを通す', () => {
   assert.equal(isValidDate('2026-12-06'), true);
@@ -72,4 +72,31 @@ test('daysBetween: 日数の差（月・年またぎ、逆順は負）', () => {
   assert.equal(daysBetween('2026-12-13', '2026-12-13'), 0);
   assert.equal(daysBetween('2026-12-30', '2027-01-02'), 3);
   assert.equal(daysBetween('2026-12-16', '2026-12-13'), -3);
+});
+
+const R = (date, member, booking) => ({ date, member, booking, createdAt: 'x' });
+
+test('buildStays: 同じ予約で日が続く夜は、1本の連泊にまとまる', () => {
+  const stays = buildStays([R('2027-01-16', '杉本', 'A'), R('2027-01-17', '杉本', 'A')]);
+  assert.deepEqual(stays.map((s) => [s.first, s.last, s.booking]), [['2027-01-16', '2027-01-17', 'A']]);
+});
+
+test('buildStays: 同じ人が続けて予約しても、別の予約（別のお客様）は別々にする', () => {
+  // 16日イン18日アウトの予約と、18日イン19日アウトの予約。どちらも杉本
+  const stays = buildStays([R('2027-01-16', '杉本', 'A'), R('2027-01-17', '杉本', 'A'), R('2027-01-18', '杉本', 'B')]);
+  assert.deepEqual(stays.map((s) => [s.first, s.last, s.booking]), [
+    ['2027-01-16', '2027-01-17', 'A'],
+    ['2027-01-18', '2027-01-18', 'B'],
+  ]);
+});
+
+test('buildStays: 連泊の途中の1泊をキャンセルして日が離れたら、2本に分かれる', () => {
+  const stays = buildStays([R('2027-01-16', '杉本', 'A'), R('2027-01-18', '杉本', 'A')]);
+  assert.equal(stays.length, 2);
+});
+
+test('buildStays: 別の人が続く場合も別々（予約番号が同じでも人が違えばつなげない）', () => {
+  const stays = buildStays([R('2027-01-16', '杉本', 'A'), R('2027-01-17', '竹内', 'B')]);
+  assert.deepEqual(stays.map((s) => s.member), ['杉本', '竹内']);
+  assert.deepEqual(buildStays([]), []);
 });

@@ -40,7 +40,7 @@
     </div>
     <div id="grid" class="weeks" role="group" aria-label="予約カレンダー"></div>
 
-    <p id="hint" class="hint">空いている日をタップして選び（連泊は続けて選びます）、「予約する」を押してください。<br>色のついた帯（バー）をタップすると、予約の詳細が見られます。</p>
+    <p id="hint" class="hint">空いている日をタップして選び、「予約する」を押してください。続けて選んだ日は1件の連泊になります。別のお客様の予約は、1件ずつ「予約する」を押してください。<br>色のついた帯（バー）をタップすると、予約の詳細が見られます。</p>
     <p id="line" class="foot"></p>
   </main>
 
@@ -48,6 +48,7 @@
     <div class="bar-text">
       <strong id="bar-count"></strong>
       <span id="bar-dates"></span>
+      <small id="bar-note" hidden>続けて選んだ日は、1件の連泊として予約されます。</small>
     </div>
     <div class="bar-actions">
       <button id="clear" class="btn ghost" type="button">選び直す</button>

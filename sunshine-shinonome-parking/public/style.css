@@ -249,7 +249,12 @@ main {
   position: absolute;
   top: 38px;
   height: 28px;
-  margin: 0 1px;
+  margin: 0 2px; /* 別の予約が続くとき、帯が1本につながって見えないよう、すきまを空ける */
+  padding: 0;
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
+  pointer-events: auto; /* 帯そのものをタップして、その予約の詳細を開く */
   display: flex;
   align-items: center;
   justify-content: center;
@@ -302,6 +307,7 @@ main {
 .bar[hidden] { display: none; }
 .bar-text { min-width: 0; font-size: 13.5px; }
 .bar-text strong { display: block; font-size: 16px; }
+.bar-text small { display: block; margin-top: 2px; font-size: 11.5px; color: var(--muted); }
 .bar-text span { display: block; color: var(--muted); overflow-wrap: anywhere; white-space: pre-line; }
 .bar-actions { flex: none; display: flex; gap: 8px; }
 

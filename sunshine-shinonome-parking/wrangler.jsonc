@@ -1,0 +1,26 @@
+{
+  // サンシャイン東雲 駐車場の予約サイト（杉本さん・竹内さんの2人で1台を共有）。
+  // リポジトリ内の他のプロジェクトとは独立した、別の Worker としてデプロイする。
+  // Cloudflare の Workers Builds では「Root directory」を sunshine-shinonome-parking にして接続する。
+  //
+  // 予約データは Durable Object（SQLite）に保存する。下の migrations でデプロイ時に自動作成されるので、
+  // KV や D1 を手作業で作る必要はない。
+  //
+  // デプロイ後に設定する Secret（詳しくは README.md）:
+  //   LINE_CHANNEL_ACCESS_TOKEN / LINE_CHANNEL_SECRET   … LINE通知（Messaging API）
+  //   ACCESS_KEY（任意）                                 … 合言葉。設定すると、知らない人は予約できなくなる
+  "name": "sunshine-shinonome-parking",
+  "compatibility_date": "2025-03-01",
+  "main": "worker/index.js",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    // /api/* だけを Worker で処理し、それ以外（画面）は静的配信に任せる
+    "run_worker_first": ["/api/*"]
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "PARKING", "class_name": "ParkingDO" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ParkingDO"] }],
+  "observability": { "enabled": true }
+}

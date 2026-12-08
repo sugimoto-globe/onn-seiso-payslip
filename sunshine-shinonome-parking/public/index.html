@@ -23,6 +23,11 @@
   <main>
     <ul id="legend" class="legend" aria-label="凡例"></ul>
 
+    <p class="note">
+      <strong>日付は「チェックインの日」</strong>（その夜の1泊分）です。<br>
+      13日を予約 → 13日チェックイン・14日チェックアウト
+    </p>
+
     <nav class="monthbar" aria-label="月の切り替え">
       <button id="prev" class="nav" type="button" aria-label="前の月">‹</button>
       <h2 id="month" aria-live="polite"></h2>
@@ -33,9 +38,9 @@
     <div class="weekdays" aria-hidden="true">
       <span>日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span>
     </div>
-    <div id="grid" class="grid" role="group" aria-label="予約カレンダー"></div>
+    <div id="grid" class="weeks" role="group" aria-label="予約カレンダー"></div>
 
-    <p id="hint" class="hint">空いている日をタップして選び、「予約する」を押してください。<br>色のついた日をタップすると、予約の詳細が見られます。</p>
+    <p id="hint" class="hint">空いている日をタップして選び（連泊は続けて選びます）、「予約する」を押してください。<br>色のついた帯（バー）をタップすると、予約の詳細が見られます。</p>
     <p id="line" class="foot"></p>
   </main>
 

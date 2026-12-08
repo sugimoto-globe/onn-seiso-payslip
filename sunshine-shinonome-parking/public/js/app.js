@@ -1,7 +1,7 @@
 // サンシャイン東雲 駐車場の予約カレンダー（画面）。
 // 予約データはサーバー（Worker の Durable Object）にあり、この画面は表示と操作だけを担当する。
 
-import { WEEKDAYS, addDays, formatDate, formatDates, weekdayIndex } from './dates.js';
+import { WEEKDAYS, addDays, daysBetween, describeStays, formatDate, formatDates, weekdayIndex } from './dates.js';
 
 const LS_KEY = 'parking.key'; // 合言葉（サーバー側で設定したときだけ使う）
 
@@ -10,6 +10,7 @@ const pad = (n) => String(n).padStart(2, '0');
 
 let state = { members: [], today: '', reservations: [], notify: 'off' };
 let byDate = new Map();
+let stays = []; // 続けて泊まる予約（同じ人の連泊）。カレンダーのバーになる
 // 誰として操作するか。ページを開くたびに選び直す（別の人が同じ端末で開いても、前の人の名前のまま予約しないように、端末には記憶しない）
 let me = '';
 localStorage.removeItem('parking.me'); // 以前の版が記憶していた名前を消す
@@ -153,6 +154,7 @@ async function refresh({ quiet = false } = {}) {
 function applyState(next) {
   state = { ...state, ...next };
   byDate = new Map(state.reservations.map((r) => [r.date, r]));
+  stays = buildStays(state.reservations);
   for (const d of [...selected]) if (byDate.has(d) || d < state.today) selected.delete(d);
   if (!state.members.includes(me)) me = '';
   if (!view) {
@@ -195,11 +197,22 @@ function renderLegend() {
         {},
         el('span', { class: `dot m${i}` }),
         el('span', { text: name }),
-        el('span', { class: 'count', text: `${days}日` }),
+        el('span', { class: 'count', text: `${days}泊` }),
         name === me ? el('span', { class: 'me', text: 'あなた' }) : null,
       );
     }),
   );
+}
+
+/** 予約（日付の昇順）を、同じ人が続けて泊まる単位にまとめる。 */
+function buildStays(reservations) {
+  const list = [];
+  for (const r of reservations) {
+    const last = list[list.length - 1];
+    if (last && last.member === r.member && addDays(last.last, 1) === r.date) last.last = r.date;
+    else list.push({ member: r.member, first: r.date, last: r.date });
+  }
+  return list;
 }
 
 function renderMonth() {
@@ -207,42 +220,79 @@ function renderMonth() {
   $('#month').textContent = `${y}年${m}月`;
 
   const focused = document.activeElement?.dataset?.date; // 再描画しても、操作中のマスにフォーカスを残す
-  const lead = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
+  const monthPrefix = `${y}-${pad(m)}-`;
+  const first = `${monthPrefix}01`;
+  const lead = weekdayIndex(first);
   const length = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  const cells = [];
-  for (let i = 0; i < lead; i++) cells.push(el('div', { class: 'cell blank', 'aria-hidden': 'true' }));
+  const gridStart = addDays(first, -lead); // 1日を含む週の日曜日（前の月の日も、バーが途切れないよう描く）
 
-  for (let day = 1; day <= length; day++) {
-    const date = `${y}-${pad(m)}-${pad(day)}`;
-    const r = byDate.get(date);
-    const past = date < state.today;
-    const classes = ['cell'];
-    let label = `${m}月${day}日 ${WEEKDAYS[weekdayIndex(date)]}曜日`;
-    let name = null;
-
-    if (date === state.today) classes.push('today');
-    if (past) classes.push('past');
-    if (r) {
-      classes.push('booked', `m${memberIndex(r.member)}`);
-      if (r.member === me) classes.push('mine');
-      name = r.member;
-      label += ` ${r.member}さんが予約`;
-    } else {
-      classes.push('free');
-      label += past ? ' 過去' : ' 空き';
-      if (selected.has(date)) {
-        classes.push('sel');
-        name = '✓';
-        label += '（選択中）';
-      }
+  const weeks = [];
+  for (let w = 0; w < Math.ceil((lead + length) / 7); w++) {
+    const cells = [];
+    for (let c = 0; c < 7; c++) {
+      const date = addDays(gridStart, w * 7 + c);
+      cells.push(makeCell(date, date.startsWith(monthPrefix)));
     }
-    const props = { class: classes.join(' '), type: 'button', 'data-date': date, 'aria-label': label, onclick: () => onCell(date) };
-    if (!r && !past) props['aria-pressed'] = String(selected.has(date));
-    cells.push(el('button', props, el('span', { class: 'num', text: String(day) }), el('span', { class: 'name', text: name ?? '' })));
+    weeks.push(el('div', { class: 'week' }, cells, weekBars(gridStart, w)));
   }
-
-  $('#grid').replaceChildren(...cells);
+  $('#grid').replaceChildren(...weeks);
   if (focused) $(`#grid [data-date="${focused}"]`)?.focus();
+}
+
+function makeCell(date, inMonth) {
+  const day = Number(date.slice(8));
+  if (!inMonth) {
+    return el('div', { class: 'cell outside', 'aria-hidden': 'true' }, el('span', { class: 'num', text: String(day) }));
+  }
+  const r = byDate.get(date);
+  const past = date < state.today;
+  const classes = ['cell'];
+  let label = `${Number(date.slice(5, 7))}月${day}日 ${WEEKDAYS[weekdayIndex(date)]}曜日`;
+  let mark = '';
+
+  if (date === state.today) classes.push('today');
+  if (past) classes.push('past');
+  if (r) {
+    classes.push('booked');
+    label += ` ${r.member}さんが予約（この夜の1泊）`;
+  } else {
+    classes.push('free');
+    label += past ? ' 過去' : ' 空き';
+    if (selected.has(date)) {
+      classes.push('sel');
+      mark = '✓';
+      label += '（選択中）';
+    }
+  }
+  const props = { class: classes.join(' '), type: 'button', 'data-date': date, 'aria-label': label, onclick: () => onCell(date) };
+  if (!r && !past) props['aria-pressed'] = String(selected.has(date));
+  return el('button', props, el('span', { class: 'num', text: String(day) }), el('span', { class: 'name', text: mark }));
+}
+
+/**
+ * この週に描くバー。連泊の最初の夜（チェックイン日）のマスの中央から、
+ * 最後の夜の翌日（チェックアウト日）のマスの中央まで。週をまたぐときは、行の端で切って次の週へ続ける。
+ * 位置は「列」を単位にした数（n列目の中央 = n + 0.5）で持ち、CSS の --P（マス1つ＋すきま）で幅にする。
+ */
+function weekBars(gridStart, w) {
+  const bars = [];
+  for (const s of stays) {
+    const x0 = daysBetween(gridStart, s.first) + 0.5 - w * 7; // チェックイン日の中央
+    const x1 = daysBetween(gridStart, addDays(s.last, 1)) + 0.5 - w * 7; // チェックアウト日の中央
+    if (x1 <= 0 || x0 >= 7) continue; // この週にはかからない
+    const fromPrev = x0 < 0;
+    const toNext = x1 > 7;
+    const left = fromPrev ? '0px' : `calc(var(--P) * ${x0} - var(--g) / 2)`;
+    const right = toNext ? '0px' : `calc(var(--P) * ${7 - x1} - var(--g) / 2)`;
+    const width = Math.min(x1, 7) - Math.max(x0, 0); // 列いくつ分か
+    const text = width >= 0.95 ? s.member : width >= 0.45 ? s.member.slice(0, 1) : '';
+    const cls = ['seg', `m${memberIndex(s.member)}`];
+    if (fromPrev) cls.push('cl');
+    if (toNext) cls.push('cr');
+    if (s.last < state.today) cls.push('past');
+    bars.push(el('div', { class: cls.join(' '), style: `left:${left};right:${right}`, text }));
+  }
+  return el('div', { class: 'bars', 'aria-hidden': 'true' }, bars);
 }
 
 function renderBar() {
@@ -250,8 +300,8 @@ function renderBar() {
   $('#bar').hidden = dates.length === 0;
   document.body.classList.toggle('has-bar', dates.length > 0);
   if (!dates.length) return;
-  $('#bar-count').textContent = `${dates.length}日 選択中`;
-  $('#bar-dates').textContent = formatDates(dates, refYear());
+  $('#bar-count').textContent = `${dates.length}泊 選択中`;
+  $('#bar-dates').textContent = describeStays(dates, refYear()).join('\n');
   $('#reserve').textContent = me ? `${me}で予約する` : '予約する';
 }
 
@@ -341,7 +391,7 @@ async function reserve() {
   if (status === 200) {
     selected.clear();
     applyState({ reservations: data.reservations });
-    toast(`${formatDates(dates, refYear())}を予約しました。${notifyNote(data.notified)}`);
+    toast(`${describeStays(dates, refYear()).join('、')}を予約しました。${notifyNote(data.notified)}`);
   } else if (status === 409) {
     const who = data.conflicts.map((c) => `${formatDate(c.date, refYear())}は${c.member}さん`).join('、');
     await refresh({ quiet: true });
@@ -357,7 +407,7 @@ async function cancel(dates) {
   setBusy(false);
   if (status === 200) {
     applyState({ reservations: data.reservations });
-    toast(`${formatDates(dates, refYear())}をキャンセルしました。${notifyNote(data.notified)}`);
+    toast(`${describeStays(dates, refYear()).join('、')}をキャンセルしました。${notifyNote(data.notified)}`);
   } else {
     if (status === 403) await refresh({ quiet: true });
     toast(failure(status, data));
@@ -397,7 +447,7 @@ function showDay(date) {
           class: 'btn danger',
           type: 'button',
           onclick: () => done({ cancel: [date] }),
-          text: `${formatDate(date, refYear())}をキャンセルする`,
+          text: `${formatDate(date, refYear())}の1泊をキャンセルする`,
         }),
       );
       if (run.length > 1) {
@@ -406,7 +456,7 @@ function showDay(date) {
             class: 'btn danger',
             type: 'button',
             onclick: () => done({ cancel: run }),
-            text: `${formatDates(run, refYear())}\n${run.length}日間まとめてキャンセル`,
+            text: `${describeStays(run, refYear())[0]}\nまとめてキャンセル`,
           }),
         );
       }
@@ -417,7 +467,7 @@ function showDay(date) {
       ? null
       : el('p', { class: 'sub', style: 'margin-top:14px', text: `変更したいときは、${r.member}さんにキャンセルをお願いしてください。` });
     root.append(
-      el('h3', { text: formatDate(date, refYear()) }),
+      el('h3', { text: describeStays([date], refYear())[0] }),
       el('p', { class: 'sub', text: `${bookedAt} に予約` }),
       el('span', { class: `pill m${i}` }, el('span', { class: `dot m${i}` }), `${r.member}さんが予約`),
       ...(askOwner ? [askOwner] : []),

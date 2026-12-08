@@ -30,6 +30,11 @@ export function addDays(s, n) {
   return format(new Date(parse(s).getTime() + n * DAY_MS));
 }
 
+/** a から b までの日数（b が後なら正）。 */
+export function daysBetween(a, b) {
+  return Math.round((parse(b) - parse(a)) / DAY_MS);
+}
+
 /** 0=日 … 6=土 */
 export function weekdayIndex(s) {
   return parse(s).getUTCDay();
@@ -52,6 +57,19 @@ export function groupRuns(dates) {
     else runs.push([d, d]);
   }
   return runs;
+}
+
+/**
+ * 予約は「その日の夜の1泊分」（13日を予約 = 13日チェックイン・14日チェックアウト）。
+ * 連続する日を、宿泊の書き方にして1まとまりずつ返す。
+ *   ['2026-12-13']                       → ['12/13(日)〜12/14(月)（1泊）']
+ *   ['2026-12-13','2026-12-14','2026-12-15'] → ['12/13(日)〜12/16(水)（3泊）']
+ */
+export function describeStays(dates, refYear) {
+  return groupRuns(dates).map(([first, last]) => {
+    const nights = daysBetween(first, last) + 1;
+    return `${formatDate(first, refYear)}〜${formatDate(addDays(last, 1), refYear)}（${nights}泊）`;
+  });
 }
 
 /** "12/10(水)〜12/12(金)、12/20(土)"。連続する日はまとめて 〜 で結ぶ。 */

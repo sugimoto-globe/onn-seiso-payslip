@@ -1,7 +1,7 @@
 // サンシャイン東雲 駐車場の予約カレンダー（画面）。
 // 予約データはサーバー（Worker の Durable Object）にあり、この画面は表示と操作だけを担当する。
 
-import { WEEKDAYS, addDays, daysBetween, describeStays, formatDate, formatDates, weekdayIndex } from './dates.js';
+import { WEEKDAYS, addDays, buildStays, daysBetween, describeStays, formatDate, formatDates, groupRuns, weekdayIndex } from './dates.js';
 
 const LS_KEY = 'parking.key'; // 合言葉（サーバー側で設定したときだけ使う）
 
@@ -10,7 +10,7 @@ const pad = (n) => String(n).padStart(2, '0');
 
 let state = { members: [], today: '', reservations: [], notify: 'off' };
 let byDate = new Map();
-let stays = []; // 続けて泊まる予約（同じ人の連泊）。カレンダーのバーになる
+let stays = []; // 1件の予約ごとの泊まり（連泊）。カレンダーのバーになる。同じ人が続けて予約しても別の予約は別のバー
 // 誰として操作するか。ページを開くたびに選び直す（別の人が同じ端末で開いても、前の人の名前のまま予約しないように、端末には記憶しない）
 let me = '';
 localStorage.removeItem('parking.me'); // 以前の版が記憶していた名前を消す
@@ -204,17 +204,6 @@ function renderLegend() {
   );
 }
 
-/** 予約（日付の昇順）を、同じ人が続けて泊まる単位にまとめる。 */
-function buildStays(reservations) {
-  const list = [];
-  for (const r of reservations) {
-    const last = list[list.length - 1];
-    if (last && last.member === r.member && addDays(last.last, 1) === r.date) last.last = r.date;
-    else list.push({ member: r.member, first: r.date, last: r.date });
-  }
-  return list;
-}
-
 function renderMonth() {
   const { y, m } = view;
   $('#month').textContent = `${y}年${m}月`;
@@ -290,14 +279,24 @@ function weekBars(gridStart, w) {
     if (fromPrev) cls.push('cl');
     if (toNext) cls.push('cr');
     if (s.last < state.today) cls.push('past');
-    bars.push(el('div', { class: cls.join(' '), style: `left:${left};right:${right}`, text }));
+    bars.push(
+      el('button', {
+        class: cls.join(' '),
+        type: 'button',
+        style: `left:${left};right:${right}`,
+        'aria-label': `${s.member}さんの予約 ${describeStays(stayNights(s), refYear())[0]}`,
+        onclick: () => showStay(s),
+        text,
+      }),
+    );
   }
-  return el('div', { class: 'bars', 'aria-hidden': 'true' }, bars);
+  return el('div', { class: 'bars' }, bars);
 }
 
 function renderBar() {
   const dates = [...selected].sort();
   $('#bar').hidden = dates.length === 0;
+  $('#bar-note').hidden = !groupRuns(dates).some(([a, b]) => a !== b); // 続く日があるときだけ
   document.body.classList.toggle('has-bar', dates.length > 0);
   if (!dates.length) return;
   $('#bar-count').textContent = `${dates.length}泊 選択中`;
@@ -319,7 +318,7 @@ function renderFoot() {
 // ---- 操作 ---------------------------------------------------------------------
 
 function onCell(date) {
-  if (byDate.has(date)) return showDay(date);
+  if (byDate.has(date)) return showStay(stayOf(date), date);
   if (date < state.today) return;
   if (!selected.delete(date)) selected.add(date);
   render();
@@ -420,56 +419,63 @@ function setBusy(value) {
   $('#clear').disabled = value;
 }
 
-/** 予約済みの日をタップしたときの詳細。自分の予約なら、ここからキャンセルできる。 */
-function showDay(date) {
-  const r = byDate.get(date);
-  const i = memberIndex(r.member);
-  const mine = r.member === me;
+const stayNights = (stay) => {
+  const nights = [];
+  for (let d = stay.first; d <= stay.last; d = addDays(d, 1)) nights.push(d);
+  return nights;
+};
+const stayOf = (date) => stays.find((s) => s.first <= date && date <= s.last);
+
+/**
+ * 予約1件の詳細。自分の予約なら、ここからキャンセルできる。
+ * date は、日付のマスをタップして開いたときの夜（帯をタップして開いたときは無し）。
+ */
+function showStay(stay, date) {
+  const i = memberIndex(stay.member);
+  const mine = stay.member === me;
+  const nights = stayNights(stay);
+  const remaining = nights.filter((d) => d >= state.today); // 過ぎた夜は変更できない
   const bookedAt = new Intl.DateTimeFormat('ja-JP', {
     timeZone: 'Asia/Tokyo',
     month: 'numeric',
     day: 'numeric',
     hour: 'numeric',
     minute: '2-digit',
-  }).format(new Date(r.createdAt));
-
-  // 自分の予約が前後に続いているときは、まとめてキャンセルできるようにする（過ぎた日は除く）
-  const run = [date];
-  const owned = (d) => byDate.get(d)?.member === r.member && d >= state.today;
-  for (let d = addDays(date, -1); owned(d); d = addDays(d, -1)) run.unshift(d);
-  for (let d = addDays(date, 1); owned(d); d = addDays(d, 1)) run.push(d);
+  }).format(new Date(stay.createdAt));
 
   return sheet((root, done) => {
     const actions = [];
-    if (mine && date >= state.today) {
+    if (mine && remaining.length) {
+      const whole = remaining.length === nights.length;
       actions.push(
         el('button', {
           class: 'btn danger',
           type: 'button',
-          onclick: () => done({ cancel: [date] }),
-          text: `${formatDate(date, refYear())}の1泊をキャンセルする`,
+          onclick: () => done({ cancel: remaining }),
+          text: whole ? `この予約（${nights.length}泊）をキャンセル` : `残りの${remaining.length}泊をキャンセル`,
         }),
       );
-      if (run.length > 1) {
+      // 連泊のうち、タップした夜だけを外したいとき
+      if (date && remaining.length > 1 && remaining.includes(date)) {
         actions.push(
           el('button', {
             class: 'btn danger',
             type: 'button',
-            onclick: () => done({ cancel: run }),
-            text: `${describeStays(run, refYear())[0]}\nまとめてキャンセル`,
+            onclick: () => done({ cancel: [date] }),
+            text: `${formatDate(date, refYear())}の夜（1泊）だけキャンセル`,
           }),
         );
       }
     }
     actions.push(el('button', { class: 'btn', type: 'button', onclick: () => done(null), text: '閉じる' }));
 
-    const askOwner = mine || date < state.today
+    const askOwner = mine || !remaining.length
       ? null
-      : el('p', { class: 'sub', style: 'margin-top:14px', text: `変更したいときは、${r.member}さんにキャンセルをお願いしてください。` });
+      : el('p', { class: 'sub', style: 'margin-top:14px', text: `変更したいときは、${stay.member}さんにキャンセルをお願いしてください。` });
     root.append(
-      el('h3', { text: describeStays([date], refYear())[0] }),
+      el('h3', { text: describeStays(nights, refYear())[0] }),
       el('p', { class: 'sub', text: `${bookedAt} に予約` }),
-      el('span', { class: `pill m${i}` }, el('span', { class: `dot m${i}` }), `${r.member}さんが予約`),
+      el('span', { class: `pill m${i}` }, el('span', { class: `dot m${i}` }), `${stay.member}さんが予約`),
       ...(askOwner ? [askOwner] : []),
       el('div', { class: 'stack' }, actions),
     );

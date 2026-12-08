@@ -60,6 +60,24 @@ export function groupRuns(dates) {
 }
 
 /**
+ * 予約（日付の昇順）を、バーにする「泊まりのまとまり」にする。
+ * 同じ予約番号（booking）で日付が続いている夜が、1つのまとまり。
+ * 同じ人が続けて予約しても、別の予約なら別のまとまり（別のお客様の予約を見分けるため）。
+ */
+export function buildStays(reservations) {
+  const stays = [];
+  for (const r of reservations) {
+    const last = stays[stays.length - 1];
+    if (last && last.booking === r.booking && last.member === r.member && addDays(last.last, 1) === r.date) {
+      last.last = r.date;
+    } else {
+      stays.push({ booking: r.booking, member: r.member, first: r.date, last: r.date, createdAt: r.createdAt });
+    }
+  }
+  return stays;
+}
+
+/**
  * 予約は「その日の夜の1泊分」（13日を予約 = 13日チェックイン・14日チェックアウト）。
  * 連続する日を、宿泊の書き方にして1まとまりずつ返す。
  *   ['2026-12-13']                       → ['12/13(日)〜12/14(月)（1泊）']

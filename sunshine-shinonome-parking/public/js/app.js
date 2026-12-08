@@ -3,7 +3,6 @@
 
 import { WEEKDAYS, addDays, formatDate, formatDates, weekdayIndex } from './dates.js';
 
-const LS_ME = 'parking.me'; // この端末で「誰として」予約するか
 const LS_KEY = 'parking.key'; // 合言葉（サーバー側で設定したときだけ使う）
 
 const $ = (sel) => document.querySelector(sel);
@@ -11,7 +10,9 @@ const pad = (n) => String(n).padStart(2, '0');
 
 let state = { members: [], today: '', reservations: [], notify: 'off' };
 let byDate = new Map();
-let me = localStorage.getItem(LS_ME) || '';
+// 誰として操作するか。ページを開くたびに選び直す（別の人が同じ端末で開いても、前の人の名前のまま予約しないように、端末には記憶しない）
+let me = '';
+localStorage.removeItem('parking.me'); // 以前の版が記憶していた名前を消す
 let view = null; // 表示中の月 {y, m}
 let busy = false;
 const selected = new Set(); // 予約しようとして選んだ日
@@ -285,7 +286,7 @@ async function chooseMe({ dismissable = true } = {}) {
     (root, done) => {
       root.append(
         el('h3', { text: 'あなたはどちらですか？' }),
-        el('p', { class: 'sub', text: '予約するときの名前になります。あとから変更できます。' }),
+        el('p', { class: 'sub', text: '予約・キャンセルをする人の名前になります。ページを開くたびに選んでください。' }),
         el(
           'div',
           { class: 'choices' },
@@ -299,7 +300,6 @@ async function chooseMe({ dismissable = true } = {}) {
   );
   if (!picked) return;
   me = picked;
-  localStorage.setItem(LS_ME, me);
   render();
 }
 

@@ -1,6 +1,6 @@
 // Worker の純粋関数（Cloudflare 固有の機能に依存しないので、node でテストできる）。
 
-import { addDays, formatDates, isValidDate } from '../public/js/dates.js';
+import { addDays, describeStays, isValidDate } from '../public/js/dates.js';
 
 /** 駐車場を共有する人。画面の色は、この並び順（0番目=青、1番目=オレンジ）で決まる。 */
 export const MEMBERS = ['杉本', '竹内'];
@@ -24,10 +24,10 @@ export function normalizeDates(input, today) {
   return { dates };
 }
 
-/** LINEに送る通知文。短く、1行目で誰が何をしたか、2行目で日付、3行目でカレンダーのURL。 */
+/** LINEに送る通知文。1行目で誰が何をしたか、続けて宿泊の期間（チェックイン〜チェックアウト・泊数）、最後にカレンダーのURL。 */
 export function buildMessage(kind, member, dates, url, refYear) {
   const verb = kind === 'reserve' ? '予約' : 'キャンセル';
-  return `🅿️ ${member}さんが${verb}\n${formatDates(dates, refYear)}\n${url}`;
+  return `🅿️ ${member}さんが${verb}\n${describeStays(dates, refYear).join('\n')}\n${url}`;
 }
 
 /** LINE Webhook の署名（x-line-signature）を検証する。 */

@@ -39,11 +39,11 @@ test('normalizeDates: 不正な入力を弾く', () => {
 test('buildMessage: 予約・キャンセルの通知文', () => {
   assert.equal(
     buildMessage('reserve', '杉本', ['2026-12-10', '2026-12-11', '2026-12-20'], 'https://example.test/', 2026),
-    '🅿️ 杉本さんが予約\n12/10(木)〜12/11(金)、12/20(日)\nhttps://example.test/',
+    '🅿️ 杉本さんが予約\n12/10(木)〜12/12(土)（2泊）\n12/20(日)〜12/21(月)（1泊）\nhttps://example.test/',
   );
   assert.equal(
     buildMessage('cancel', '竹内', ['2027-01-05'], 'https://example.test/', 2026),
-    '🅿️ 竹内さんがキャンセル\n2027/1/5(火)\nhttps://example.test/',
+    '🅿️ 竹内さんがキャンセル\n2027/1/5(火)〜2027/1/6(水)（1泊）\nhttps://example.test/',
   );
 });
 

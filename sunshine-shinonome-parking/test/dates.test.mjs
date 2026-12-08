@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addDays, formatDate, formatDates, groupRuns, isValidDate, todayJst, weekdayIndex } from '../public/js/dates.js';
+import { addDays, daysBetween, describeStays, formatDate, formatDates, groupRuns, isValidDate, todayJst, weekdayIndex } from '../public/js/dates.js';
 
 test('isValidDate: 実在する日付だけを通す', () => {
   assert.equal(isValidDate('2026-12-06'), true);
@@ -47,4 +47,29 @@ test('formatDates: 通知文・画面に出す日付の書き方', () => {
     formatDates(['2026-12-10', '2026-12-11', '2026-12-12', '2026-12-20'], 2026),
     '12/10(木)〜12/12(土)、12/20(日)',
   );
+});
+
+test('describeStays: 13日を予約 = 13日チェックイン・14日チェックアウトの1泊', () => {
+  assert.deepEqual(describeStays(['2026-12-13'], 2026), ['12/13(日)〜12/14(月)（1泊）']);
+});
+
+test('describeStays: 連続した日は連泊としてまとめ、離れた日は別々にする', () => {
+  assert.deepEqual(describeStays(['2026-12-15', '2026-12-13', '2026-12-14'], 2026), ['12/13(日)〜12/16(水)（3泊）']);
+  assert.deepEqual(describeStays(['2026-12-10', '2026-12-11', '2026-12-20'], 2026), [
+    '12/10(木)〜12/12(土)（2泊）',
+    '12/20(日)〜12/21(月)（1泊）',
+  ]);
+});
+
+test('describeStays: 月・年またぎ（チェックアウトが翌月・翌年）', () => {
+  assert.deepEqual(describeStays(['2026-12-31'], 2026), ['12/31(木)〜2027/1/1(金)（1泊）']);
+  assert.deepEqual(describeStays(['2026-02-28'], 2026), ['2/28(土)〜3/1(日)（1泊）']);
+  assert.deepEqual(describeStays([], 2026), []);
+});
+
+test('daysBetween: 日数の差（月・年またぎ、逆順は負）', () => {
+  assert.equal(daysBetween('2026-12-13', '2026-12-16'), 3);
+  assert.equal(daysBetween('2026-12-13', '2026-12-13'), 0);
+  assert.equal(daysBetween('2026-12-30', '2027-01-02'), 3);
+  assert.equal(daysBetween('2026-12-16', '2026-12-13'), -3);
 });

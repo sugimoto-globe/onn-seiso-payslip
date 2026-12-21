@@ -74,7 +74,7 @@
       ${isRep ? `<div class="grid" style="margin-top:8px">
         ${fieldHtml('address', 'text', true)}
         ${fieldHtml('phone', 'tel', true)}
-        ${fieldHtml('email', 'email', false)}
+        ${fieldHtml('email', 'email', true)}
       </div>` : ''}`;
 
     const q = (sel) => el.querySelector(sel);
@@ -223,7 +223,7 @@
       let first = null;
       const need = ['familyName', 'givenName', 'birth', 'nationality'];
       if (!jp.checked) need.push('passportNo');
-      if (isRep) need.push('address', 'phone');
+      if (isRep) need.push('address', 'phone', 'email');
       need.forEach((k) => {
         const empty = !input(k).value.trim();
         wrap(k).classList.toggle('invalid', empty);

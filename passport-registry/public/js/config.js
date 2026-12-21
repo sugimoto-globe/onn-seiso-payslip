@@ -1,7 +1,11 @@
 /* この宿の設定 */
 window.APP_CONFIG = {
+  // Apps Script側のPROPERTIESのキーと一致させる（書き込み先スプレッドシートの振り分けに使う）
+  property: 'ichiza-kyoto',
   hotelName: 'ICHZA KYOTO',
   hotelAddress: '京都市下京区木屋町通七条下る若宮町472-2',
+  licenseNo: '京都市指令 保保医 第1538号',
+  manager: '株式会社グローブ　代表取締役　杉本拓巳',
 
   // パスポート画像（撮影した写真全体）を、旅券の写しとして Google ドライブに保存するか。
   //   true : 保存し、そのURLを名簿の「旅券画像URL」列に記録する（現在の運用）

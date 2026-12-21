@@ -335,6 +335,7 @@
       const repAddress = guests[0].address();
       const payload = {
         lang,
+        property: CFG.property,
         checkin: a,
         checkout: b,
         guests: guests.map((g) => g.toPayload(repAddress)),
@@ -365,6 +366,9 @@
   /* ---------------- 起動 ---------------- */
   $('hotelName').textContent = CFG.hotelName;
   $('hotelAddr').textContent = CFG.hotelAddress;
+  $('hotelLicense').textContent = CFG.licenseNo;
+  $('hotelManager').textContent = CFG.manager;
+  $('footerHotel').textContent = CFG.hotelName;
   addGuest(true);
   applyI18n();
 })();

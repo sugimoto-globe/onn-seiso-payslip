@@ -18,7 +18,8 @@
   .lang-btn.active{background:var(--accent2); color:#fff; border-color:var(--accent2);}
   .hotel{background:var(--accent); color:#fff; border-radius:10px; padding:14px 18px; margin-bottom:14px;}
   .hotel .name{font-size:19px; font-weight:700; letter-spacing:.04em;}
-  .hotel .addr{font-size:12px; color:#d9e0ee; margin-top:2px;}
+  .hotel .meta{font-size:12px; color:#d9e0ee; margin-top:6px; line-height:1.8;}
+  .footer-note{font-size:11px; color:var(--muted); text-align:center; margin-top:18px; line-height:1.7;}
   h1{font-size:18px; margin:0 0 6px;}
   .intro{color:var(--muted); font-size:13px; margin:0 0 16px;}
   .panel{background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:14px 16px; margin-bottom:14px;}
@@ -73,7 +74,11 @@
 
   <div class="hotel">
     <div class="name" id="hotelName"></div>
-    <div class="addr" id="hotelAddr"></div>
+    <div class="meta">
+      <div id="hotelAddr"></div>
+      <div><span data-i18n="licenseLabel"></span>：<span id="hotelLicense"></span></div>
+      <div><span data-i18n="managerLabel"></span>：<span id="hotelManager"></span></div>
+    </div>
   </div>
 
   <h1 data-i18n="title"></h1>
@@ -107,6 +112,11 @@
     <div class="mark">✓</div>
     <h2 data-i18n="doneTitle"></h2>
     <p data-i18n="doneDesc"></p>
+  </div>
+
+  <div class="footer-note">
+    <span id="footerHotel"></span> / 株式会社グローブ<br>
+    <span data-i18n="footerPrivacy"></span>
   </div>
 </div>
 

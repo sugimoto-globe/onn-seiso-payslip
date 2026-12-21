@@ -1,6 +1,7 @@
 /* 画面の文言（日本語・英語・簡体字・繁体字・韓国語） */
 window.I18N = {
   ja: {
+    licenseLabel: '許可番号', managerLabel: '管理者',
     title: '宿泊者名簿 ご入力のお願い',
     intro: '旅館業法に基づき、ご宿泊される方全員の情報をご入力いただいております。外国籍の方は、パスポートを撮影するだけで自動入力されます。ご入力いただいた内容は、宿泊者名簿の作成・保管および行政機関への提出以外には使用しません。',
     stayTitle: 'ご宿泊期間', checkin: 'チェックイン日', checkout: 'チェックアウト日',
@@ -27,8 +28,10 @@ window.I18N = {
     errDates: 'チェックアウト日は、チェックイン日より後の日付にしてください。',
     errConsent: '確認事項へのご同意が必要です。',
     errSubmit: '送信に失敗しました。通信環境をご確認のうえ、もう一度お試しください。',
+    footerPrivacy: '入力情報は旅館業法に基づく宿泊者名簿の作成・保管、および行政機関への提出以外の目的には使用しません。',
   },
   en: {
+    licenseLabel: 'License No.', managerLabel: 'Manager',
     title: 'Guest Registration',
     intro: 'Under Japan’s Hotel Business Act we are required to record every guest. If you are not a Japanese national, just take a photo of your passport and the form fills itself in. Your information is used only to keep the guest register and, if required, to submit it to the authorities.',
     stayTitle: 'Your stay', checkin: 'Check-in date', checkout: 'Check-out date',
@@ -55,8 +58,10 @@ window.I18N = {
     errDates: 'The check-out date must be after the check-in date.',
     errConsent: 'Please agree to the confirmation statement.',
     errSubmit: 'Submission failed. Please check your connection and try again.',
+    footerPrivacy: 'Information provided is used only to create/maintain the guest register required by law and for submission to government authorities.',
   },
   'zh-Hans': {
+    licenseLabel: '许可证号', managerLabel: '管理者',
     title: '住宿者名单登记',
     intro: '根据日本《旅馆业法》，我们需要登记所有住宿者的信息。非日本籍的客人只需拍摄护照即可自动填写。所填信息仅用于制作和保管住宿者名单以及向行政机关提交，不作其他用途。',
     stayTitle: '住宿期间', checkin: '入住日期', checkout: '退房日期',
@@ -83,8 +88,10 @@ window.I18N = {
     errDates: '退房日期必须晚于入住日期。',
     errConsent: '请先同意确认事项。',
     errSubmit: '提交失败，请检查网络连接后重试。',
+    footerPrivacy: '所填信息仅用于制作、保存法律规定的住宿者名单，以及提交给行政机关，不作其他用途。',
   },
   'zh-Hant': {
+    licenseLabel: '許可證號', managerLabel: '管理者',
     title: '住宿者名單登記',
     intro: '根據日本《旅館業法》，我們需要登記所有住宿者的資訊。非日本籍的旅客只需拍攝護照即可自動填寫。所填資訊僅用於製作與保管住宿者名冊，以及向行政機關提交，不作其他用途。',
     stayTitle: '住宿期間', checkin: '入住日期', checkout: '退房日期',
@@ -111,8 +118,10 @@ window.I18N = {
     errDates: '退房日期必須晚於入住日期。',
     errConsent: '請先同意確認事項。',
     errSubmit: '送出失敗，請確認網路連線後重試。',
+    footerPrivacy: '所填資訊僅用於製作、保存法律規定的住宿者名冊，以及提交給行政機關，不作其他用途。',
   },
   ko: {
+    licenseLabel: '허가번호', managerLabel: '관리자',
     title: '숙박자 명부 작성',
     intro: '일본 「여관업법」에 따라 숙박하시는 모든 분의 정보를 등록하고 있습니다. 외국 국적이신 분은 여권을 촬영하기만 하면 자동으로 입력됩니다. 입력하신 정보는 숙박자 명부의 작성·보관 및 행정기관 제출 외에는 사용하지 않습니다.',
     stayTitle: '숙박 기간', checkin: '체크인 날짜', checkout: '체크아웃 날짜',
@@ -139,5 +148,6 @@ window.I18N = {
     errDates: '체크아웃 날짜는 체크인 날짜보다 이후여야 합니다.',
     errConsent: '확인 사항에 동의해 주세요.',
     errSubmit: '제출에 실패했습니다. 네트워크 상태를 확인하고 다시 시도해 주세요.',
+    footerPrivacy: '입력하신 정보는 여관업법에 따른 숙박자 명부의 작성・보관 및 행정기관 제출 이외의 목적으로는 사용하지 않습니다.',
   },
 };

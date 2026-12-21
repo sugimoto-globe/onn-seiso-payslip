@@ -89,13 +89,13 @@ test('旧版のシート: setup で「顔写真」「顔写真URL」を取り除
   const legacy = ['チェックイン', 'チェックアウト', '泊数', '顔写真', '氏名', '国籍', '生年月日', '旅券番号', '区分', '住所', '住所（日本語訳）', '電話番号', 'メールアドレス',
     '国籍コード', '国籍（入力原文）', '入力方法', '入力言語', '受付日時', '顔写真URL', '旅券画像URL'];
   const t = makeEnv({ grid: [legacy.slice(), legacy.map((h) => 'v:' + h)], images: 2 });
-  t.ctx.setup();
+  t.ctx.setupIchizaKyoto();
   assert.deepEqual([...t.grid[0]], t.HEADERS);
   assert.equal(byHeader(t.grid, 1)['旅券画像URL'], 'v:旅券画像URL');
   assert.equal(byHeader(t.grid, 1)['氏名'], 'v:氏名');
   assert.equal(t.rec.removedImages, 2);
   assert.deepEqual(t.rec.rowHeights, [[2, 1, 21]]);
-  t.ctx.setup();
+  t.ctx.setupIchizaKyoto();
   assert.equal(t.rec.deleted.length, 2);
 });
 
@@ -105,6 +105,26 @@ test('「顔写真」列を手で消した旧シートでも、以前のよう�
   const t = makeEnv({ grid: [noFace.slice()] });
   t.post(payload);
   expectRow(byHeader(t.grid, 1));
+});
+
+test('手入力フォーム（guest-form）の見出しをそのまま使う既存シートでも、別名で同じ列に書き込む', () => {
+  const guestFormHeaders = ['タイムスタンプ', 'チェックイン予定日', 'チェックアウト予定日', '宿泊人数', '入力言語',
+    '代表者区分', '氏名', 'フリガナ', '生年月日', '国籍（原文）', '国籍（日本語訳）', '旅券番号',
+    '住所', '住所（日本語訳）', '電話番号', '職業（原文）', '職業（日本語訳）', 'メールアドレス', 'パスポート画像URL'];
+  const t = makeEnv({ grid: [guestFormHeaders.slice()] });
+  t.ctx.setupShogunHouseOsaka(); // 既存シートに繋ぐ前の一度だけの準備（別名の列はそのまま使う）
+  t.post(payload);
+  const row = byHeader(t.grid, 1);
+  assert.equal(row['氏名'], 'EXAMPLE JOHN');
+  assert.equal(row['国籍（日本語訳）'], 'アメリカ合衆国'); // 国籍 → 国籍（日本語訳） の別名で書き込まれる
+  assert.equal(row['国籍（原文）'], 'United States'); // 国籍（入力原文） → 国籍（原文）
+  assert.equal(row['代表者区分'], '代表者'); // 区分 → 代表者区分
+  assert.match(row['パスポート画像URL'], /drive\.google\.com/); // 旅券画像URL → パスポート画像URL
+  assert.ok(row['チェックイン予定日']); // チェックイン → チェックイン予定日
+  assert.ok(row['タイムスタンプ']); // 受付日時 → タイムスタンプ
+  // 同じ意味の列が重複して追加されていないこと。新規に増えるのは本当に無い
+  // 概念（泊数・国籍コード・入力方法）の3列だけ。
+  assert.equal(t.grid[0].length, guestFormHeaders.length + 3);
 });
 
 test('Driveへの保存に失敗しても行は残り、URL欄に印が付く', () => {

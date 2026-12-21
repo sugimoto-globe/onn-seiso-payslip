@@ -1,13 +1,23 @@
 /**
- * ICHZA KYOTO 宿泊者名簿（パスポート自動読み取り版）受付スクリプト
+ * 宿泊者名簿（パスポート自動読み取り版）受付スクリプト — 複数物件対応
  *
  * 使い方（詳しくは passport-registry/README.md）:
- *  1. 名簿にするスプレッドシートを開き、[拡張機能] > [Apps Script] にこのファイルを貼り付けて保存
- *  2. 関数 setup を1回実行（権限を承認）。シートの見出し・書式が整う
- *  3. [デプロイ] > [新しいデプロイ] > 種類「ウェブアプリ」
+ *  1. 下の PROPERTIES に、物件ごとの書き込み先スプレッドシートIDを登録する
+ *     （スプレッドシートのURL https://docs.google.com/spreadsheets/d/【ここがID】/edit の【ここ】部分）。
+ *     既存の名簿スプレッドシートにそのまま書き込めるので、新しいスプレッドシートを
+ *     作る必要はない。見出しの文字が多少違っていても HEADER_ALIASES で吸収できる。
+ *  2. 名簿にする・名簿にしているスプレッドシートのどれか1つを開き、
+ *     [拡張機能] > [Apps Script] にこのファイルを貼り付けて保存
+ *     （全物件分をこの1つのプロジェクトから書き込む。物件ごとに別プロジェクトを
+ *       作る必要はない）
+ *  3. 関数選択のプルダウンから、物件ごとの setupXxx を一度ずつ実行（権限を承認）。
+ *     シートの見出し・書式が整う（既存シートに同じ意味の見出しが別の文字である
+ *     場合は、既存の見出しのまま使われ、新しい列は作られない）
+ *  4. [デプロイ] > [新しいデプロイ]（または既存デプロイの更新）> 種類「ウェブアプリ」
  *       実行するユーザー: 自分 / アクセスできるユーザー: 全員
- *     発行された /exec のURLを、Cloudflare Worker の GAS_WEBAPP_URL に設定する
- *  4. このファイルを更新したときは、貼り替えて setup を実行し、
+ *     発行された /exec のURLを、物件ごとの Cloudflare Worker の GAS_WEBAPP_URL に設定する
+ *     （全物件が同じ /exec URLを共有し、フォームが送ってくる property で振り分ける）
+ *  5. このファイルを更新したときは、貼り替えて改めて setupXxx を実行し、
  *     [デプロイ] > [デプロイを管理] > 鉛筆 > バージョン「新しいバージョン」> [デプロイ]（URLは変わらない）
  *
  * 書き込み先の列は、シート1行目の「見出しの文字」で決めます。
@@ -18,13 +28,31 @@
  * パスポート画像はGoogleドライブに保存し、そのURLを「旅券画像URL」列に記録します。
  */
 
-const SCRIPT_VERSION = '2026-10-28.3'; // 動いている版の確認用（応答にも含まれる）
+const SCRIPT_VERSION = '2026-12-21.1'; // 動いている版の確認用（応答にも含まれる）
 const TIMEZONE = 'Asia/Tokyo';
 const SHEET_NAME = '宿泊者名簿';
-const PASSPORT_FOLDER_NAME = 'パスポート画像（ICHZA KYOTO）';
 const MAX_GUESTS = 20;
 
-// 見出し。新しいシートはこの順で作る。
+const PROPERTIES = {
+  'ichiza-kyoto': {
+    hotelName: 'ICHZA KYOTO',
+    // 下京区若宮町フォルダの「ICHZA KYOTO 宿泊者名簿（自動）」
+    spreadsheetId: '1YD5z7vQVvVNAiOVu-WID3K5ChstcGzNS0GHml7Gqbko',
+  },
+  'shogun-house-osaka': {
+    hotelName: 'SHOGUN HOUSE OSAKA',
+    // 西成区鶴見橋フォルダの「SHOGUN HOUSE 宿泊者名簿」（手入力フォームと共有）
+    spreadsheetId: '1iUT5OKp8-nvxt9F5UcuqzAZLws_wPd6wkGttnUS81Vo',
+  },
+  'lecrin-kobe': {
+    hotelName: "L'écrin Kobe",
+    // 神戸市中央区坂口通フォルダの「L'écrin Kobe 宿泊者名簿（自動）」
+    spreadsheetId: '1fy9-pb7pNqiGo8aVJRkpkzdE6rZiFIN6BV8PTbZ1pz8',
+  },
+};
+const DEFAULT_PROPERTY_ID = 'ichiza-kyoto'; // property未指定の古いフォームとの互換用
+
+// 正式な見出し名。新しいシートはこの順で作る。
 // 左側に「いつ・誰が・何泊・どこの国籍」が並ぶよう、読む頻度の高い列を先頭に置いている。
 const HEADERS = [
   'チェックイン', 'チェックアウト', '泊数', '氏名', '国籍', '生年月日', '旅券番号', '区分',
@@ -36,6 +64,19 @@ const HEADERS = [
 const ESSENTIAL_HEADERS = ['チェックイン', 'チェックアウト', '氏名', '国籍', '生年月日', '旅券番号', '旅券画像URL'];
 // 以前の版にあった列。setup を実行すると取り除く。
 const LEGACY_HEADERS = ['顔写真', '顔写真URL'];
+
+// 正式な見出し名 → 既存シートに同じ意味で入っている可能性のある別の見出し名。
+// 手入力フォーム（guest-form）の見出しをそのまま使っている既存シート（SHOGUN HOUSEなど）に
+// つないだとき、同じ意味の列を新しく重複作成しないようにするためのもの。
+const HEADER_ALIASES = {
+  '受付日時': ['タイムスタンプ'],
+  'チェックイン': ['チェックイン予定日'],
+  'チェックアウト': ['チェックアウト予定日'],
+  '区分': ['代表者区分'],
+  '国籍': ['国籍（日本語訳）'],
+  '国籍（入力原文）': ['国籍（原文）'],
+  '旅券画像URL': ['パスポート画像URL'],
+};
 
 const DATE_HEADERS = ['チェックイン', 'チェックアウト', '生年月日'];
 const COLUMN_WIDTHS = {
@@ -56,11 +97,13 @@ function doPost(e) {
   lock.waitLock(30000);
   try {
     const data = JSON.parse(e.postData.contents);
+    const property = PROPERTIES[data.property] ? data.property : DEFAULT_PROPERTY_ID;
     const guests = (data.guests || []).slice(0, MAX_GUESTS);
-    const sheet = getSheet_();
+    const sheet = getSheet_(property);
     ensureHeaders_(sheet, ESSENTIAL_HEADERS);
     const cols = readColumns_(sheet);
     const ctx = {
+      property,
       cols,
       checkin: parseDate_(data.checkin),
       checkout: parseDate_(data.checkout),
@@ -70,7 +113,7 @@ function doPost(e) {
     };
 
     guests.forEach((g) => appendGuest_(sheet, g, ctx));
-    return json_({ result: 'success', saved: guests.length, version: SCRIPT_VERSION });
+    return json_({ result: 'success', saved: guests.length, property, version: SCRIPT_VERSION });
   } catch (err) {
     return json_({ result: 'error', message: String(err), version: SCRIPT_VERSION });
   } finally {
@@ -78,8 +121,12 @@ function doPost(e) {
   }
 }
 
-function doGet() {
-  return ContentService.createTextOutput('ICHZA KYOTO 宿泊者名簿 受付スクリプト: OK (' + SCRIPT_VERSION + ')')
+function doGet(e) {
+  const property = (e && e.parameter && PROPERTIES[e.parameter.property]) ? e.parameter.property : null;
+  const label = property
+    ? PROPERTIES[property].hotelName
+    : Object.keys(PROPERTIES).map((id) => PROPERTIES[id].hotelName).join(' / ');
+  return ContentService.createTextOutput(`${label} 宿泊者名簿 受付スクリプト: OK (${SCRIPT_VERSION})`)
     .setMimeType(ContentService.MimeType.TEXT);
 }
 
@@ -90,13 +137,13 @@ function appendGuest_(sheet, g, ctx) {
   // パスポート画像をDriveに保存してURLを記録する（保存に失敗しても名簿の行は残し、失敗が分かる印を付ける）
   const passportBlob = toImageBlob_(g.passportImage, `${formatDate_(ctx.checkin)}_${name}_passport.jpg`);
   const passportUrl = passportBlob
-    ? (saveToDrive_(PASSPORT_FOLDER_NAME, passportBlob) || '（Drive保存に失敗）')
+    ? (saveToDrive_(ctx.property, passportBlob) || '（Drive保存に失敗）')
     : '';
 
   // 国籍: 端末側で国名を日本語化済みならそれを使い、手入力なら入力言語から日本語へ翻訳する
   const natJa = g.nationalityJa || translateToJa_(g.nationality, ctx.sourceLang);
 
-  // 見出しの文字から列を探して書き込む（無い見出しは飛ばす）
+  // 見出しの文字（別名含む）から列を探して書き込む（無い見出しは飛ばす）
   const row = new Array(sheet.getLastColumn()).fill('');
   const put = (header, value) => { if (cols[header]) row[cols[header] - 1] = value; };
   put('チェックイン', ctx.checkin);
@@ -131,12 +178,15 @@ function appendGuest_(sheet, g, ctx) {
 
 /* ---------------- シートの準備 ---------------- */
 
-/** 最初に1回、エディタから実行する。何度実行しても安全。 */
-function setup() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  PropertiesService.getScriptProperties().setProperty('SPREADSHEET_ID', ss.getId());
+/** 物件ごとに1回ずつ、エディタの関数選択から実行する。何度実行しても安全。 */
+function setupIchizaKyoto() { setupProperty_('ichiza-kyoto'); }
+function setupShogunHouseOsaka() { setupProperty_('shogun-house-osaka'); }
+function setupLecrinKobe() { setupProperty_('lecrin-kobe'); }
+
+function setupProperty_(property) {
+  const ss = SpreadsheetApp.openById(PROPERTIES[property].spreadsheetId);
   ss.setSpreadsheetTimeZone(TIMEZONE); // 日付がずれないよう、日本時間に固定
-  const sheet = getSheet_();
+  const sheet = getSheet_(property);
 
   const removed = removeLegacyColumns_(sheet);
   const added = ensureHeaders_(sheet, HEADERS);
@@ -149,12 +199,12 @@ function setup() {
   Object.keys(cols).forEach((h) => { if (COLUMN_WIDTHS[h]) sheet.setColumnWidth(cols[h], COLUMN_WIDTHS[h]); });
   applyFormats_(sheet, cols, 2, Math.max(sheet.getMaxRows() - 1, 1));
 
-  Logger.log('準備完了 (' + SCRIPT_VERSION + '): ' + ss.getUrl()
+  Logger.log('準備完了 (' + SCRIPT_VERSION + ') [' + PROPERTIES[property].hotelName + ']: ' + ss.getUrl()
     + (removed.length ? ' / 取り除いた列: ' + removed.join('、') : '')
     + (added.length ? ' / 右端に追加した列: ' + added.join('、') : ''));
 }
 
-// 1行目の見出し → 列番号（1始まり）
+// 1行目の見出し → 列番号（1始まり）。別名（HEADER_ALIASES）も正式名として解決する。
 function readColumns_(sheet) {
   const cols = {};
   const last = sheet.getLastColumn();
@@ -163,10 +213,16 @@ function readColumns_(sheet) {
     const key = String(h).trim();
     if (key) cols[key] = i + 1;
   });
+  Object.keys(HEADER_ALIASES).forEach((canonical) => {
+    if (!cols[canonical]) {
+      const aliasHit = HEADER_ALIASES[canonical].find((a) => cols[a]);
+      if (aliasHit) cols[canonical] = cols[aliasHit];
+    }
+  });
   return cols;
 }
 
-// 足りない見出しを右端に追加する。追加した見出しの一覧を返す。
+// 足りない見出しを右端に追加する（別名で既にある見出しは追加しない）。追加した見出しの一覧を返す。
 function ensureHeaders_(sheet, names) {
   const cols = readColumns_(sheet);
   const missing = names.filter((h) => !cols[h]);
@@ -206,13 +262,8 @@ function applyFormats_(sheet, cols, firstRow, numRows) {
   }
 }
 
-function getSpreadsheet_() {
-  const id = PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID');
-  return id ? SpreadsheetApp.openById(id) : SpreadsheetApp.getActiveSpreadsheet();
-}
-
-function getSheet_() {
-  const ss = getSpreadsheet_();
+function getSheet_(property) {
+  const ss = SpreadsheetApp.openById(PROPERTIES[property].spreadsheetId);
   if (ss.getSpreadsheetTimeZone() !== TIMEZONE) ss.setSpreadsheetTimeZone(TIMEZONE); // 日付のずれ防止
   let sheet = ss.getSheetByName(SHEET_NAME);
   if (!sheet) sheet = ss.insertSheet(SHEET_NAME, 0);
@@ -261,17 +312,19 @@ function toImageBlob_(dataUrl, fileName) {
   return Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], safeName);
 }
 
-function saveToDrive_(folderName, blob) {
+function saveToDrive_(property, blob) {
   try {
-    return getFolder_(folderName).createFile(blob).getUrl();
+    return getFolder_(property).createFile(blob).getUrl();
   } catch (err) {
     return '';
   }
 }
 
-// スプレッドシートと同じフォルダ（例: 下京区若宮町）の中に作る
-function getFolder_(name) {
-  const file = DriveApp.getFileById(getSpreadsheet_().getId());
+// スプレッドシートと同じフォルダの中に、物件名入りのパスポート画像フォルダを作る
+// （複数物件が同じ名前のフォルダになって見分けがつかなくなるのを防ぐため）。
+function getFolder_(property) {
+  const name = `パスポート画像（${PROPERTIES[property].hotelName}）`;
+  const file = DriveApp.getFileById(PROPERTIES[property].spreadsheetId);
   const parents = file.getParents();
   const parent = parents.hasNext() ? parents.next() : DriveApp.getRootFolder();
   const found = parent.getFoldersByName(name);

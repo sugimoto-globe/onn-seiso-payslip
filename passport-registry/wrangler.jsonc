@@ -1,6 +1,7 @@
 {
-  // ICHZA KYOTO 宿泊者名簿（パスポート自動読み取り版）。リポジトリ内の他のフォーム
-  // （リポジトリ直下の wrangler.jsonc / guest-form/）とは独立した、別の Worker としてデプロイする。
+  // 宿泊者名簿（パスポート自動読み取り版）。複数物件（ICHZA KYOTO・SHOGUN HOUSE OSAKA・
+  // L'écrin Kobe）を、ホスト名で振り分けて1つのWorkerから配信する。リポジトリ内の
+  // 他のフォーム（リポジトリ直下の wrangler.jsonc / guest-form/）とは独立したデプロイ。
   // Cloudflare の Workers Builds では「Root directory」を passport-registry にして接続する。
   "name": "ichza-passport-registry",
   "compatibility_date": "2025-03-01",
@@ -8,7 +9,8 @@
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
-    // /api/* だけを Worker で処理し、それ以外（画面・OCR用ファイル）は静的配信に任せる
-    "run_worker_first": ["/api/*"]
+    // /api/* と /js/config.js だけを Worker で処理し、それ以外（画面・OCR用ファイル）は
+    // 静的配信に任せる（/js/config.js はホスト名に応じて物件ごとの設定に差し替える）
+    "run_worker_first": ["/api/*", "/js/config.js"]
   }
 }

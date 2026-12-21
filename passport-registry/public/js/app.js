@@ -32,6 +32,9 @@
     if (a) {
       const min = new Date((dayNumber(a) + 1) * 86400000).toISOString().slice(0, 10);
       $('checkout').min = min;
+      // チェックアウトを先に選んでからチェックインを変更した場合、古い選択がチェックイン
+      // 以前のままになってしまうので、無効になった値はクリアして選び直させる
+      if (b && b < min) $('checkout').value = '';
     }
   }
   ['checkin', 'checkout'].forEach((id) => {

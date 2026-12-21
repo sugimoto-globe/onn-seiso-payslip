@@ -26,16 +26,17 @@
 
   function updateNights() {
     const a = $('checkin').value;
-    const b = $('checkout').value;
-    const n = a && b ? Math.round(dayNumber(b) - dayNumber(a)) : 0;
-    $('nights').textContent = n > 0 ? t('nights', n) : '';
     if (a) {
       const min = new Date((dayNumber(a) + 1) * 86400000).toISOString().slice(0, 10);
       $('checkout').min = min;
-      // チェックアウトを先に選んでからチェックインを変更した場合、古い選択がチェックイン
-      // 以前のままになってしまうので、無効になった値はクリアして選び直させる
-      if (b && b < min) $('checkout').value = '';
+      // チェックアウトが未入力、またはチェックインを後から変更して無効になった場合は、
+      // チェックイン翌日を既定値にしておく。空のままだとネイティブのカレンダーが
+      // 今日の月から開いてしまい、先の日付まで何度もめくる必要があるため。
+      if (!$('checkout').value || $('checkout').value < min) $('checkout').value = min;
     }
+    const b = $('checkout').value;
+    const n = a && b ? Math.round(dayNumber(b) - dayNumber(a)) : 0;
+    $('nights').textContent = n > 0 ? t('nights', n) : '';
   }
   ['checkin', 'checkout'].forEach((id) => {
     $(id).addEventListener('change', () => {

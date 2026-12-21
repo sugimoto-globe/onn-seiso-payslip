@@ -184,7 +184,7 @@ const I18N = {
     fFamilyName:'姓', fGivenName:'名', fBirth:'生年月日', fNationality:'国籍',
     fOccupation:'職業', fPassportNo:'旅券番号', fPassportImg:'旅券（パスポート）画像',
     passportImgBtn:'📷 写真を撮る・選ぶ',
-    fAddress:'住所', fPhone:'電話番号', fEmail:'メールアドレス（任意・確認連絡用）',
+    fAddress:'住所', fPhone:'電話番号', fEmail:'メールアドレス（確認連絡用）',
     fSameAsRep:'代表者と同じ住所',
     natJapan:'日本', natOther:'その他（入力）',
     remove:'削除',
@@ -211,7 +211,7 @@ const I18N = {
     fFamilyName:'Family name (Surname)', fGivenName:'Given name (First name)', fBirth:'Date of birth', fNationality:'Nationality',
     fOccupation:'Occupation', fPassportNo:'Passport number', fPassportImg:'Passport photo',
     passportImgBtn:'📷 Take / choose a photo',
-    fAddress:'Home address', fPhone:'Phone number', fEmail:'Email (optional, for confirmation)',
+    fAddress:'Home address', fPhone:'Phone number', fEmail:'Email (for confirmation)',
     fSameAsRep:'Same address as primary guest',
     natJapan:'Japan', natOther:'Other (please type)',
     remove:'Remove',
@@ -238,7 +238,7 @@ const I18N = {
     fFamilyName:'姓', fGivenName:'名', fBirth:'出生日期', fNationality:'国籍',
     fOccupation:'职业', fPassportNo:'护照号码', fPassportImg:'护照照片',
     passportImgBtn:'📷 拍照或选择照片',
-    fAddress:'住址', fPhone:'电话号码', fEmail:'邮箱地址（选填，用于确认联系）',
+    fAddress:'住址', fPhone:'电话号码', fEmail:'邮箱地址（用于确认联系）',
     fSameAsRep:'与代表人地址相同',
     natJapan:'日本', natOther:'其他（请输入）',
     remove:'删除',
@@ -265,7 +265,7 @@ const I18N = {
     fFamilyName:'姓', fGivenName:'名', fBirth:'出生日期', fNationality:'國籍',
     fOccupation:'職業', fPassportNo:'護照號碼', fPassportImg:'護照照片',
     passportImgBtn:'📷 拍照或選擇照片',
-    fAddress:'住址', fPhone:'電話號碼', fEmail:'電子郵件（選填，用於確認聯繫）',
+    fAddress:'住址', fPhone:'電話號碼', fEmail:'電子郵件（用於確認聯繫）',
     fSameAsRep:'與代表人地址相同',
     natJapan:'日本', natOther:'其他（請輸入）',
     remove:'刪除',
@@ -292,7 +292,7 @@ const I18N = {
     fFamilyName:'성', fGivenName:'이름', fBirth:'생년월일', fNationality:'국적',
     fOccupation:'직업', fPassportNo:'여권 번호', fPassportImg:'여권 사진',
     passportImgBtn:'📷 사진 촬영/선택',
-    fAddress:'주소', fPhone:'전화번호', fEmail:'이메일 (선택, 확인 연락용)',
+    fAddress:'주소', fPhone:'전화번호', fEmail:'이메일 (확인 연락용)',
     fSameAsRep:'대표자와 같은 주소',
     natJapan:'일본', natOther:'기타 (직접 입력)',
     remove:'삭제',
@@ -386,8 +386,8 @@ function createGuestCard(isRep){
         <input type="tel" data-f="phone" required>
       </div>
       <div class="field">
-        <label data-role="l-email">${dict.fEmail}</label>
-        <input type="email" data-f="email">
+        <label data-role="l-email">${dict.fEmail}<span class="req">*</span></label>
+        <input type="email" data-f="email" required>
       </div>
     </div>` : `
     <div class="checkline">
@@ -483,7 +483,7 @@ function renderGuestCardLabels(card){
   set('l-addr', dict.fAddress + ' *');
   set('l-addr2', dict.fAddress);
   set('l-phone', dict.fPhone + ' *');
-  set('l-email', dict.fEmail);
+  set('l-email', dict.fEmail + ' *');
   set('l-sameaddr', dict.fSameAsRep);
   const remove = card.querySelector('[data-role=remove]');
   if(remove) remove.textContent = dict.remove;
